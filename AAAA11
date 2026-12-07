@@ -1,0 +1,120 @@
+def check_ticket_management_role(user):
+    """
+    Allow only PM_USER and ADMIN_ROLE to manage tickets and ticket lines.
+    """
+    user_roles = get_user_roles(user)
+
+    if PM_USER not in user_roles and not user.groups.filter(name=ADMIN_ROLE).exists():
+        raise PermissionDenied(
+            "You are not allowed to perform this action."
+        )
+
+
+def perform_destroy(self, instance):
+    check_ticket_management_role(self.request.user)
+
+    current_status = get_ticket_status(instance.pk)
+
+    deletable_statuses = {
+        TicketStatusChoices.DRAFT,
+        TicketStatusChoices.PM_REJECTED,
+        TicketStatusChoices.SALESOPS_REJECTED,
+    }
+
+    if current_status.status not in deletable_statuses:
+        raise PermissionDenied(
+            "You are not allowed to delete this Price Setup Request."
+        )
+
+    return super().perform_destroy(instance)
+
+
+
+def perform_update(self, serializer):
+    check_ticket_management_role(self.request.user)
+
+    ticket = self.get_object().ticket_number
+    current_status = get_ticket_status(ticket.pk)
+
+    editable_statuses = {
+        TicketStatusChoices.DRAFT,
+        TicketStatusChoices.PM_REJECTED,
+        TicketStatusChoices.SALESOPS_REJECTED,
+    }
+
+    if current_status.status not in editable_statuses:
+        raise PermissionDenied(
+            "You are not allowed to edit this Price Setup Request line."
+        )
+
+    serializer.save(
+        meta_edited_by=self.request.user,
+        meta_edited_date=timezone.now()
+    )
+
+
+def perform_destroy(self, instance):
+    check_ticket_management_role(self.request.user)
+
+    ticket = instance.ticket_number
+    current_status = get_ticket_status(ticket.pk)
+
+    deletable_statuses = {
+        TicketStatusChoices.DRAFT,
+        TicketStatusChoices.PM_REJECTED,
+        TicketStatusChoices.SALESOPS_REJECTED,
+    }
+
+    if current_status.status not in deletable_statuses:
+        raise PermissionDenied(
+            "You are not allowed to delete this Price Setup Request line."
+        )
+
+    return super().perform_destroy(instance)
+
+
+with transaction.atomic():
+
+    for intermediate_status in get_intermediate_statuses(ticket, target_status):
+        TicketStatus.objects.create(
+            ticket_number=ticket,
+            status=intermediate_status,
+            comment=comment,
+            meta_created_by=self.request.user,
+        )
+
+    instance = serializer.save(
+        ticket_number=ticket,
+        status=target_status,
+        comment=comment,
+        meta_created_by=self.request.user,
+    )
+
+    ticket.meta_edited_by = self.request.user
+    ticket.meta_edited_date = timezone.now()
+
+    ticket.save(update_fields=[
+        "meta_edited_by",
+        "meta_edited_date"
+    ])
+
+    transaction.on_commit(
+        lambda: handle_announcement_emails(
+            self.request,
+            ticket,
+            target_status,
+            attachments,
+        )
+    )
+
+    transaction.on_commit(
+        lambda: handle_pm_or_salesops_emails(
+            self.request,
+            ticket,
+            instance,
+            target_status,
+            comment,
+            attachments,
+        )
+    )
+
