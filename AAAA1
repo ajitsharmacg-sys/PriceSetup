@@ -1,3 +1,24 @@
+v-if="!['DRAFT'].includes(selected_ticket?.ticket_status) &&
+    (
+        user_roles().includes('Price Request User-SalesOps') ||
+        (admin_role && user_roles().includes(admin_role))
+    )"
+
+
+const is_pm_or_admin =
+    this.user_roles().includes("Price Request User-PM") ||
+    (this.admin_role && this.user_roles().includes(this.admin_role));
+
+
+const is_salesops_or_admin =
+    this.user_roles().includes("Price Request User-SalesOps") ||
+    (this.admin_role && this.user_roles().includes(this.admin_role));
+
+
+
+
+
+
 # Ticket
 for ticket in Ticket.objects.all().iterator():
     update_values = {}
