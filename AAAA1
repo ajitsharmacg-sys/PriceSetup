@@ -1,3 +1,18 @@
+<button
+    v-if="
+        ['DRAFT', 'PM_REJECTED', 'SALESOPS_REJECTED'].includes(actionProps?.ticket_status) &&
+        (
+            user_roles().includes('Price Request User-PM') ||
+            (admin_role && user_roles().includes(admin_role))
+        )
+    "
+    type="button"
+    class="btn btn-sm btn-primary"
+    @click="navigate('price_setup_request', 'edit')"
+>
+    Edit
+</button>
+
 
 get_ticket_level_actions(ticket) {
     const current_status = ticket?.ticket_status;
