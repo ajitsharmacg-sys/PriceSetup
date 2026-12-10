@@ -1,3 +1,182 @@
+
+get_ticket_level_actions(ticket) {
+    const current_status = ticket?.ticket_status;
+
+    if (!current_status) {
+        return [];
+    }
+
+    // Get user roles once
+    const user_roles = this.user_roles();
+
+    const is_admin =
+        this.admin_role &&
+        user_roles.includes(this.admin_role);
+
+    const is_pm_or_admin =
+        user_roles.includes("Price Request User-PM") ||
+        is_admin;
+
+    const is_salesops_or_admin =
+        user_roles.includes("Price Request User-SalesOps") ||
+        is_admin;
+
+    const available_statuses =
+        this.get_ticket_status_choices(ticket);
+
+    const actions = [];
+
+    // -----------------------------------
+    // 1. Submit - PM or Admin only
+    // -----------------------------------
+    if (
+        ["DRAFT", "PM_REJECTED", "SALESOPS_REJECTED"].includes(current_status) &&
+        is_pm_or_admin
+    ) {
+        return [{
+            label: "Submit",
+            title: "Do you want to submit the price setup request ?",
+            class: "btn btn-primary btn-sm",
+            type: "GENERIC_MODAL",
+            action_type: "CONFIRM",
+            target_status: "PENDING_SALESOPS_VALIDATION"
+        }];
+    }
+
+    // -----------------------------------
+    // 2. PM Validation - PM or Admin only
+    // -----------------------------------
+    if (current_status === "PENDING_PM_VALIDATION") {
+
+        if (!is_pm_or_admin) {
+            return [];
+        }
+
+        if (available_statuses.includes("CLOSED")) {
+            actions.push({
+                label: "Confirm",
+                title: "Do you confirm the closure of the setup request ?",
+                class: "btn btn-primary btn-sm",
+                type: "GENERIC_MODAL",
+                action_type: "CONFIRM",
+                target_status: "CLOSED",
+            });
+        }
+
+        if (available_statuses.includes("PM_REJECTED")) {
+            actions.push({
+                label: "Reject",
+                title: "Do you confirm the rejection of the setup request ?",
+                class: "btn btn-danger btn-sm",
+                type: "GENERIC_MODAL",
+                action_type: "REJECT",
+                target_status: "PM_REJECTED",
+            });
+        }
+
+        return actions;
+    }
+
+    // -----------------------------------
+    // 3. All remaining actions:
+    //    SalesOps or Admin only
+    // -----------------------------------
+    if (!is_salesops_or_admin) {
+        return [];
+    }
+
+    // -----------------------------------
+    // 4. Update ER - SalesOps or Admin
+    // -----------------------------------
+    if (this.is_update_er_action(ticket, current_status)) {
+        actions.push({
+            label: "Update ER",
+            title: "Please confirm if you want to send the ER Announcement ?",
+            class: "btn btn-warning btn-sm",
+            type: "DRBG",
+            action_type: "CONFIRM",
+        });
+
+        return actions;
+    }
+
+    // -----------------------------------
+    // 5. Update DR - SalesOps or Admin
+    // -----------------------------------
+    if (this.is_update_dr_action(ticket, current_status)) {
+        actions.push({
+            label: "Update DR",
+            title: "Please confirm if you want to send the DR Announcement ?",
+            class: "btn btn-warning btn-sm",
+            type: "ITCG",
+            action_type: "CONFIRM",
+        });
+
+        return actions;
+    }
+
+    // -----------------------------------
+    // 6. SalesOps Validation
+    //    SalesOps or Admin only
+    // -----------------------------------
+    if (current_status === "PENDING_SALESOPS_VALIDATION") {
+
+        if (available_statuses.includes("PENDING_SETUP")) {
+            actions.push({
+                label: "Confirm",
+                title: "Do you confirm to approve the requested price setup ?",
+                class: "btn btn-primary btn-sm",
+                type: "GENERIC_MODAL",
+                action_type: "CONFIRM",
+                target_status: "PENDING_SETUP",
+            });
+        }
+
+        if (available_statuses.includes("SALESOPS_REJECTED")) {
+            actions.push({
+                label: "Reject",
+                title: "Do you confirm to reject the requested price setup ?",
+                class: "btn btn-danger btn-sm",
+                type: "GENERIC_MODAL",
+                action_type: "REJECT",
+                target_status: "SALESOPS_REJECTED",
+            });
+        }
+
+        return actions;
+    }
+
+    // -----------------------------------
+    // 7. Update PM - SalesOps or Admin
+    // -----------------------------------
+    if (
+        current_status === "PENDING_SETUP" &&
+        !ticket?.is_annoucement &&
+        ticket?.announcement_choice === "NO_ANNOUNCEMENT"
+    ) {
+        if (available_statuses.includes("PENDING_PM_VALIDATION")) {
+            actions.push({
+                label: "Update PM",
+                title: "Do you confirm to send PM to validate final setup ?",
+                class: "btn btn-warning btn-sm",
+                type: "GENERIC_MODAL",
+                action_type: "CONFIRM",
+                target_status: "PENDING_PM_VALIDATION",
+            });
+        }
+
+        return actions;
+    }
+
+    return actions;
+},
+
+
+
+
+
+
+
 export const EmailListCell = {
     delimiters: ['[[', ']]'],
     props: ['value'],
