@@ -3,30 +3,54 @@
 {% load common_tags %}
 
 {% block bulk_upload %}
-<section id="bulk_upload" class="screen-navigation" data-screen-name="Bulk Upload">
+
+<section id="bulk_upload" class="screen-navigation"
+    data-screen-name="Bulk Upload">
 
     <div class="container-fluid">
 
+        <!-- Page Header -->
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h5>Price Request Bulk Upload</h5>
+
+            <h5 class="mb-0">
+                Price Request Bulk Upload
+            </h5>
 
             <button type="button"
                 class="btn btn-outline-primary btn-sm"
                 @click="download_bulk_upload_template">
+
                 <i class="bi bi-download"></i>
                 Download Excel Template
+
             </button>
+
         </div>
 
-        <div class="card">
+
+        <!-- Upload Section -->
+        <div class="card mb-3">
+
+            <div class="card-header">
+                Upload Price Request Excel
+            </div>
+
             <div class="card-body">
 
                 <div class="alert alert-info">
-                    Upload the completed Excel template to create a
-                    Price Request with multiple Mercury codes.
+                    <strong>Instructions:</strong>
+                    <ul class="mb-0 mt-2">
+                        <li>Download the Excel template.</li>
+                        <li>Enter the Price Request details in the Header sheet.</li>
+                        <li>Enter product pricing details in the Lines sheet.</li>
+                        <li>Upload the completed Excel file for validation.</li>
+                    </ul>
                 </div>
 
+
+                <!-- File Input -->
                 <div class="mb-3">
+
                     <label class="form-label">
                         Select Excel File
                     </label>
@@ -35,15 +59,24 @@
                         class="form-control"
                         accept=".xlsx,.xls"
                         @change="handle_file_change">
+
                 </div>
 
+
+                <!-- Selected File -->
                 <div v-if="selected_file" class="mb-3">
-                    <span class="text-success">
-                        Selected File: [[ selected_file.name ]]
-                    </span>
+
+                    <div class="text-success">
+                        <i class="bi bi-file-earmark-excel"></i>
+                        [[ selected_file.name ]]
+                    </div>
+
                 </div>
 
+
+                <!-- Action Buttons -->
                 <div class="d-flex gap-2">
+
                     <button type="button"
                         class="btn btn-primary"
                         :disabled="!selected_file || uploading"
@@ -54,20 +87,28 @@
                         </span>
 
                         Upload & Validate
+
                     </button>
+
 
                     <button type="button"
                         class="btn btn-outline-secondary"
+                        :disabled="uploading"
                         @click="reset_upload">
+
                         Reset
+
                     </button>
+
                 </div>
 
             </div>
+
         </div>
 
+
         <!-- Validation Summary -->
-        <div v-if="validation_completed" class="card mt-3">
+        <div v-if="validation_completed" class="card mb-3">
 
             <div class="card-header">
                 Validation Summary
@@ -76,79 +117,121 @@
             <div class="card-body">
 
                 <div class="row">
+
                     <div class="col-md-4">
+
                         <div class="alert alert-info mb-2">
-                            Total Lines: [[ total_lines ]]
+                            <strong>Total Lines:</strong>
+                            [[ total_lines ]]
                         </div>
+
                     </div>
 
+
                     <div class="col-md-4">
+
                         <div class="alert alert-success mb-2">
-                            Valid Lines: [[ valid_lines ]]
+                            <strong>Valid Lines:</strong>
+                            [[ valid_lines ]]
                         </div>
+
                     </div>
 
+
                     <div class="col-md-4">
+
                         <div class="alert alert-danger mb-2">
-                            Error Lines: [[ error_lines ]]
+                            <strong>Error Lines:</strong>
+                            [[ error_lines ]]
                         </div>
+
                     </div>
+
                 </div>
 
+
+                <!-- Validation Errors -->
                 <div v-if="validation_errors.length"
-                    class="table-responsive mt-3">
+                    class="mt-3">
 
                     <h6 class="text-danger">
                         Validation Errors
                     </h6>
 
-                    <table class="table table-bordered table-sm">
-                        <thead class="table-light">
-                            <tr>
-                                <th>Sheet</th>
-                                <th>Row</th>
-                                <th>Mercury Code</th>
-                                <th>Error</th>
-                            </tr>
-                        </thead>
+                    <div class="table-responsive">
 
-                        <tbody>
-                            <tr v-for="(error, index) in validation_errors"
-                                :key="index">
-                                <td>[[ error.sheet ]]</td>
-                                <td>[[ error.row ]]</td>
-                                <td>[[ error.mercury_code ]]</td>
-                                <td class="text-danger">
-                                    [[ error.message ]]
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                        <table class="table table-bordered table-sm">
+
+                            <thead class="table-light">
+
+                                <tr>
+                                    <th>Sheet</th>
+                                    <th>Row</th>
+                                    <th>Mercury Code</th>
+                                    <th>Error</th>
+                                </tr>
+
+                            </thead>
+
+
+                            <tbody>
+
+                                <tr v-for="(error, index) in validation_errors"
+                                    :key="index">
+
+                                    <td>
+                                        [[ error.sheet ]]
+                                    </td>
+
+                                    <td>
+                                        [[ error.row ]]
+                                    </td>
+
+                                    <td>
+                                        [[ error.mercury_code ]]
+                                    </td>
+
+                                    <td class="text-danger">
+                                        [[ error.message ]]
+                                    </td>
+
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
 
                 </div>
 
-                <div v-else class="alert alert-success mt-3">
+
+                <!-- Successful Validation -->
+                <div v-else class="alert alert-success mt-3 mb-0">
+
+                    <i class="bi bi-check-circle"></i>
                     File validation completed successfully.
+
                 </div>
 
             </div>
+
         </div>
 
     </div>
 
 </section>
 
+
 <script type="module">
 
     import {
-        postData,
         postFormData
     } from "{% static 'common/modules/common.js' %}";
 
     import {
         utils,
-        writeFile,
-        read
+        writeFile
     } from "{% static 'common/modules/xlsx.mjs' %}";
 
     import * as vuejs_components from
@@ -160,15 +243,19 @@
         delimiters: ['[[', ']]'],
 
         data() {
+
             return {
 
                 selected_file: null,
+
                 uploading: false,
 
                 validation_completed: false,
 
                 total_lines: 0,
+
                 valid_lines: 0,
+
                 error_lines: 0,
 
                 validation_errors: [],
@@ -179,28 +266,92 @@
                 }
 
             };
+
         },
 
+
         methods: {
+
+
+            // -----------------------------------------
+            // Download Bulk Upload Excel Template
+            // -----------------------------------------
 
             download_bulk_upload_template() {
 
                 const workbook = utils.book_new();
 
-                // Header Sheet
+
+                // =====================================
+                // HEADER SHEET - VERTICAL FORMAT
+                // =====================================
+
                 const header_data = [
+
+                    ["Field", "Value"],
+
+                    ["Subject", ""],
+
+                    ["Email CC", ""],
+
+                    ["Is Announcement", "Yes"],
+
+                    ["ELP Start Date", ""],
+
+                    ["CIF Start Date", ""],
+
+                    ["Influencer Start Date", ""],
+
+                    ["TP Launch Date", ""],
+
+                    ["E-Commerce Launch Date", ""],
+
+                    ["Comments", ""]
+
+                ];
+
+
+                const header_sheet =
+                    utils.aoa_to_sheet(header_data);
+
+
+                header_sheet["!cols"] = [
+
+                    { wch: 30 },
+
+                    { wch: 60 }
+
+                ];
+
+
+                utils.book_append_sheet(
+                    workbook,
+                    header_sheet,
+                    "Header"
+                );
+
+
+                // =====================================
+                // LINES SHEET - PRICE SETUP FORMAT
+                // =====================================
+
+                const line_data = [
+
                     [
-                        "subject",
-                        "email_cc",
-                        "is_annoucement",
-                        "elp_start_date",
-                        "cif_start_date",
-                        "influencer_start_date",
-                        "tp_launch_date",
-                        "ecom_launch_date",
-                        "comments"
+                        "MercuryCode",
+                        "PELP",
+                        "CEE",
+                        "CEA",
+                        "CME",
+                        "CSA",
+                        "INFL",
+                        "TP",
+                        "RSPBaseLine",
+                        "RSP"
                     ],
+
                     [
+                        "",
                         "",
                         "",
                         "",
@@ -211,42 +362,38 @@
                         "",
                         ""
                     ]
+
                 ];
 
-                const header_sheet =
-                    utils.aoa_to_sheet(header_data);
-
-                header_sheet["!cols"] = [
-                    { wch: 30 },
-                    { wch: 30 },
-                    { wch: 18 },
-                    { wch: 18 },
-                    { wch: 18 },
-                    { wch: 22 },
-                    { wch: 18 },
-                    { wch: 18 },
-                    { wch: 40 }
-                ];
-
-                utils.book_append_sheet(
-                    workbook,
-                    header_sheet,
-                    "Header"
-                );
-
-
-                // Lines Sheet
-                const line_data = [
-                    ["MercuryCode"],
-                    [""]
-                ];
 
                 const line_sheet =
                     utils.aoa_to_sheet(line_data);
 
+
                 line_sheet["!cols"] = [
-                    { wch: 25 }
+
+                    { wch: 20 },
+
+                    { wch: 15 },
+
+                    { wch: 15 },
+
+                    { wch: 15 },
+
+                    { wch: 15 },
+
+                    { wch: 15 },
+
+                    { wch: 15 },
+
+                    { wch: 15 },
+
+                    { wch: 18 },
+
+                    { wch: 15 }
+
                 ];
+
 
                 utils.book_append_sheet(
                     workbook,
@@ -255,6 +402,7 @@
                 );
 
 
+                // Download Excel
                 writeFile(
                     workbook,
                     "Price_Request_Bulk_Upload_Template.xlsx"
@@ -263,6 +411,10 @@
             },
 
 
+            // -----------------------------------------
+            // Handle Selected File
+            // -----------------------------------------
+
             handle_file_change(event) {
 
                 this.reset_validation();
@@ -270,73 +422,114 @@
                 const file = event.target.files[0];
 
                 if (!file) {
+
                     this.selected_file = null;
+
                     return;
+
                 }
+
 
                 const allowed_extensions = [
                     "xlsx",
                     "xls"
                 ];
 
+
                 const extension = file.name
                     .split(".")
                     .pop()
                     .toLowerCase();
 
+
                 if (!allowed_extensions.includes(extension)) {
 
-                    alert("Please select a valid Excel file.");
+                    alert(
+                        "Please select a valid Excel file."
+                    );
 
                     event.target.value = "";
+
                     this.selected_file = null;
 
                     return;
+
                 }
+
 
                 this.selected_file = file;
 
             },
 
 
+            // -----------------------------------------
+            // Upload and Validate Excel
+            // -----------------------------------------
+
             async upload_and_validate() {
 
                 if (!this.selected_file) {
+
                     return;
+
                 }
 
+
                 this.uploading = true;
+
+                this.reset_validation();
+
 
                 try {
 
                     const form_data = new FormData();
+
 
                     form_data.append(
                         "file",
                         this.selected_file
                     );
 
+
                     const response = await postFormData(
+
                         this.api_endpoints.bulk_upload,
+
                         form_data
+
                     );
 
+
                     if (!response.ok) {
+
                         throw response;
+
                     }
+
 
                     const result = await response.json();
 
-                    this.total_lines = result.total_lines || 0;
-                    this.valid_lines = result.valid_lines || 0;
-                    this.error_lines = result.error_lines || 0;
+
+                    this.total_lines =
+                        result.total_lines || 0;
+
+
+                    this.valid_lines =
+                        result.valid_lines || 0;
+
+
+                    this.error_lines =
+                        result.error_lines || 0;
+
 
                     this.validation_errors =
                         result.errors || [];
 
+
                     this.validation_completed = true;
 
                 }
+
                 catch (error) {
 
                     console.error(
@@ -344,11 +537,13 @@
                         error
                     );
 
+
                     alert(
                         "Unable to validate the uploaded file. Please try again."
                     );
 
                 }
+
                 finally {
 
                     this.uploading = false;
@@ -358,12 +553,18 @@
             },
 
 
+            // -----------------------------------------
+            // Reset Validation
+            // -----------------------------------------
+
             reset_validation() {
 
                 this.validation_completed = false;
 
                 this.total_lines = 0;
+
                 this.valid_lines = 0;
+
                 this.error_lines = 0;
 
                 this.validation_errors = [];
@@ -371,18 +572,26 @@
             },
 
 
+            // -----------------------------------------
+            // Reset Upload
+            // -----------------------------------------
+
             reset_upload() {
 
                 this.selected_file = null;
 
                 this.reset_validation();
 
+
                 const file_input = document.querySelector(
                     "#bulk_upload input[type='file']"
                 );
 
+
                 if (file_input) {
+
                     file_input.value = "";
+
                 }
 
             }
@@ -392,6 +601,7 @@
     });
 
 
+    // Register Existing Vue Components
     Object.entries(vuejs_components).forEach(item => {
 
         bulk_upload.component(
@@ -402,7 +612,9 @@
     });
 
 
+    // Mount Vue Application
     bulk_upload.mount("#bulk_upload");
+
 
 </script>
 
