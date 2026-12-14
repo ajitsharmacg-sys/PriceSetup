@@ -1,0 +1,337 @@
+
+{% load static %}
+
+<section id="bulk_upload" class="no-screen-navigation"
+         data-screen-name="Bulk Upload">
+
+    <div v-if="current_screen === 'bulk_upload'">
+
+        <!-- Page heading -->
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h4 class="mb-1">Bulk Upload Price Request</h4>
+                <small class="text-muted">
+                    Upload multiple Mercury codes using the Excel template.
+                </small>
+            </div>
+
+            <button type="button"
+                    class="btn btn-outline-secondary"
+                    @click="navigate('list_of_requests')">
+                <i class="bi bi-arrow-left me-1"></i>
+                Back
+            </button>
+        </div>
+
+        <!-- Upload instructions -->
+        <div class="alert alert-info">
+            <i class="bi bi-info-circle me-2"></i>
+            Download the Excel template, enter the request header details
+            and Mercury codes, then upload the completed file for validation.
+        </div>
+
+        <!-- Download and Upload -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <strong>Excel Upload</strong>
+            </div>
+
+            <div class="card-body">
+
+                <div class="row g-4">
+
+                    <!-- Download template -->
+                    <div class="col-md-6">
+                        <div class="border rounded p-4 h-100">
+                            <div class="d-flex align-items-center mb-3">
+                                <i class="bi bi-file-earmark-excel fs-2 text-success me-3"></i>
+                                <div>
+                                    <h6 class="mb-1">Download Template</h6>
+                                    <small class="text-muted">
+                                        Download the standard Excel format.
+                                    </small>
+                                </div>
+                            </div>
+
+                            <button type="button"
+                                    class="btn btn-outline-success"
+                                    @click="download_bulk_upload_template()">
+                                <i class="bi bi-download me-1"></i>
+                                Download Excel Template
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Upload file -->
+                    <div class="col-md-6">
+                        <div class="border rounded p-4 h-100">
+                            <div class="d-flex align-items-center mb-3">
+                                <i class="bi bi-cloud-arrow-up fs-2 text-primary me-3"></i>
+                                <div>
+                                    <h6 class="mb-1">Upload Excel File</h6>
+                                    <small class="text-muted">
+                                        Select your completed Excel template.
+                                    </small>
+                                </div>
+                            </div>
+
+                            <input type="file"
+                                   class="form-control mb-2"
+                                   accept=".xlsx,.xls"
+                                   @change="handle_bulk_file_change($event)">
+
+                            <small v-if="bulk_file" class="text-success">
+                                <i class="bi bi-file-earmark-check me-1"></i>
+                                [[ bulk_file.name ]]
+                            </small>
+
+                            <button type="button"
+                                    class="btn btn-primary mt-3"
+                                    :disabled="!bulk_file || bulk_upload_loading"
+                                    @click="upload_and_validate_bulk_file()">
+
+                                <span v-if="bulk_upload_loading"
+                                      class="spinner-border spinner-border-sm me-1">
+                                </span>
+
+                                <i v-else class="bi bi-check-circle me-1"></i>
+
+                                [[ bulk_upload_loading ? 'Validating...' : 'Upload & Validate' ]]
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Validation results -->
+        <div v-if="bulk_validation_completed" class="card mb-4">
+
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <strong>Validation Results</strong>
+
+                <button type="button"
+                        class="btn btn-outline-secondary btn-sm"
+                        @click="reset_bulk_upload()">
+                    <i class="bi bi-arrow-repeat me-1"></i>
+                    Reset
+                </button>
+            </div>
+
+            <div class="card-body">
+
+                <!-- Summary -->
+                <div class="row g-3 mb-4">
+
+                    <div class="col-md-4">
+                        <div class="border rounded p-3">
+                            <small class="text-muted">Total Errors</small>
+                            <h4 class="mb-0 text-danger">
+                                [[ bulk_validation_errors.length ]]
+                            </h4>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="border rounded p-3">
+                            <small class="text-muted">Header Errors</small>
+                            <h4 class="mb-0 text-warning">
+                                [[ bulk_header_errors ]]
+                            </h4>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4">
+                        <div class="border rounded p-3">
+                            <small class="text-muted">Line Errors</small>
+                            <h4 class="mb-0 text-warning">
+                                [[ bulk_line_errors ]]
+                            </h4>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Success message -->
+                <div v-if="bulk_validation_errors.length === 0"
+                     class="alert alert-success">
+                    <i class="bi bi-check-circle me-2"></i>
+                    Validation completed successfully. No errors found.
+                </div>
+
+                <!-- Error table -->
+                <div v-else>
+                    <div class="alert alert-danger">
+                        Please correct the errors listed below and upload the file again.
+                    </div>
+
+                    <div class="table-responsive"
+                         style="max-height: 400px;">
+
+                        <table class="table table-sm table-bordered table-hover align-middle">
+
+                            <thead class="table-light sticky-top">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Type</th>
+                                    <th>Sheet</th>
+                                    <th>Excel Row</th>
+                                    <th>Field</th>
+                                    <th>Submitted Value</th>
+                                    <th>Validation Error</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                <tr v-for="(error, index) in bulk_validation_errors"
+                                    :key="index">
+
+                                    <td>[[ index + 1 ]]</td>
+
+                                    <td>
+                                        <span class="badge"
+                                              :class="error.type === 'HEADER'
+                                                ? 'bg-warning text-dark'
+                                                : 'bg-danger'">
+                                            [[ error.type ]]
+                                        </span>
+                                    </td>
+
+                                    <td>[[ error.sheet ]]</td>
+                                    <td>[[ error.row_number ]]</td>
+                                    <td>[[ error.field ]]</td>
+                                    <td>[[ error.value || '-' ]]</td>
+                                    <td class="text-danger">
+                                        [[ error.message ]]
+                                    </td>
+
+                                </tr>
+                            </tbody>
+
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+</section>
+
+import { utils, writeFile } from "/static/common/modules/xlsx.mjs";
+
+const bulk_upload = Vue.createApp({
+    delimiters: ['[[', ']]'],
+
+    data() {
+        return {
+            current_screen: current_screen,
+            nav_context: nav_context,
+
+            bulk_file: null,
+            bulk_upload_loading: false,
+            bulk_validation_completed: false,
+            bulk_validation_errors: [],
+        };
+    },
+
+    computed: {
+        bulk_header_errors() {
+            return this.bulk_validation_errors.filter(
+                error => error.type === "HEADER"
+            ).length;
+        },
+
+        bulk_line_errors() {
+            return this.bulk_validation_errors.filter(
+                error => error.type === "LINE"
+            ).length;
+        }
+    },
+
+    methods: {
+        download_bulk_upload_template() {
+            const workbook = utils.book_new();
+
+            const header_columns = [
+                "subject",
+                "email_cc",
+                "is_annoucement",
+                "elp_start_date",
+                "cif_start_date",
+                "influencer_start_date",
+                "tp_launch_date",
+                "ecom_launch_date",
+                "comments"
+            ];
+
+            const header_sheet = utils.aoa_to_sheet([
+                header_columns,
+                header_columns.map(() => "")
+            ]);
+
+            header_sheet["!cols"] = header_columns.map(
+                column => ({ wch: 25 })
+            );
+
+            const line_sheet = utils.aoa_to_sheet([
+                ["MercuryCode"],
+                [""]
+            ]);
+
+            line_sheet["!cols"] = [{ wch: 25 }];
+
+            utils.book_append_sheet(
+                workbook,
+                header_sheet,
+                "Header"
+            );
+
+            utils.book_append_sheet(
+                workbook,
+                line_sheet,
+                "Lines"
+            );
+
+            writeFile(
+                workbook,
+                "PriceRequest_BulkUpload_Template.xlsx"
+            );
+        },
+
+        handle_bulk_file_change(event) {
+            const file = event.target.files[0];
+
+            this.bulk_validation_completed = false;
+            this.bulk_validation_errors = [];
+
+            if (!file) {
+                this.bulk_file = null;
+                return;
+            }
+
+            const extension = file.name.split(".").pop().toLowerCase();
+
+            if (!["xlsx", "xls"].includes(extension)) {
+                alert("Please select a valid Excel file (.xlsx or .xls).");
+                event.target.value = "";
+                this.bulk_file = null;
+                return;
+            }
+
+            this.bulk_file = file;
+        },
+
+        reset_bulk_upload() {
+            this.bulk_file = null;
+            this.bulk_validation_completed = false;
+            this.bulk_validation_errors = [];
+            this.bulk_upload_loading = false;
+        }
+    }
+});
+
+bulk_upload.mount("#bulk_upload");
+
+
