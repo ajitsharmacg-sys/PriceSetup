@@ -4,8 +4,7 @@
 
 {% block bulk_upload %}
 
-<section id="bulk_upload"
-         class="screen-navigation"
+<section id="bulk_upload" class="screen-navigation"
          data-screen-name="Bulk Upload">
 
     <div v-if="current_screen === 'bulk_upload'">
@@ -39,7 +38,7 @@
                             <li>Enter Mercury Codes and pricing details in the Lines sheet.</li>
                             <li>Do not enter Product Group, Product Name or Model Budget in Excel.</li>
                             <li>Upload the completed file for validation.</li>
-                            <li>All validations must pass before proceeding with ticket creation.</li>
+                            <li>All validations must pass before ticket creation.</li>
                         </ul>
                     </div>
 
@@ -57,7 +56,6 @@
                             <i class="bi bi-file-earmark-excel"></i>
                             [[ selected_file.name ]]
                         </span>
-
                         <small class="text-muted ms-2">
                             ([[ format_file_size(selected_file.size) ]])
                         </small>
@@ -98,8 +96,7 @@
                         Validation Failed
                     </span>
 
-                    <span v-else
-                          class="badge text-bg-success">
+                    <span v-else class="badge text-bg-success">
                         Validation Passed
                     </span>
                 </div>
@@ -107,26 +104,35 @@
                 <div class="card-body">
 
                     <div class="row">
-                        <div class="col-md-4">
+
+                        <div class="col-md-3">
                             <div class="alert alert-info mb-2">
                                 <strong>Total Lines:</strong>
                                 [[ total_lines ]]
                             </div>
                         </div>
 
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="alert alert-success mb-2">
                                 <strong>Valid Lines:</strong>
                                 [[ valid_lines ]]
                             </div>
                         </div>
 
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <div class="alert alert-danger mb-2">
                                 <strong>Error Lines:</strong>
                                 [[ error_lines ]]
                             </div>
                         </div>
+
+                        <div class="col-md-3">
+                            <div class="alert alert-warning mb-2">
+                                <strong>Total Errors:</strong>
+                                [[ total_errors ]]
+                            </div>
+                        </div>
+
                     </div>
 
                     <!-- Validation Errors -->
@@ -134,7 +140,7 @@
 
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <h6 class="text-danger mb-0">
-                                Validation Errors
+                                All Validation Errors
                             </h6>
 
                             <button type="button"
@@ -222,17 +228,14 @@
                 total_lines: 0,
                 valid_lines: 0,
                 error_lines: 0,
+                total_errors: 0,
 
                 validation_errors: [],
 
-                // Parsed Excel data
                 header_data: {},
                 line_data: [],
 
-                // Selected price lists
                 pricelist: [],
-
-                // Derived announcement choice
                 announcement_choice: "",
 
                 api_endpoints: {
@@ -253,7 +256,6 @@
 
                 const workbook = utils.book_new();
 
-                // HEADER SHEET - VERTICAL FORMAT
                 const header_data = [
                     ["Field", "Value"],
                     ["Subject", ""],
@@ -281,21 +283,18 @@
                 );
 
 
-                // LINES SHEET
-                const line_data = [
-                    [
-                        "MercuryCode",
-                        "PELP",
-                        "CEE",
-                        "CEA",
-                        "CME",
-                        "CSA",
-                        "INFL",
-                        "TP",
-                        "RSPBaseLine",
-                        "RSP"
-                    ]
-                ];
+                const line_data = [[
+                    "MercuryCode",
+                    "PELP",
+                    "CEE",
+                    "CEA",
+                    "CME",
+                    "CSA",
+                    "INFL",
+                    "TP",
+                    "RSPBaseLine",
+                    "RSP"
+                ]];
 
                 const line_sheet = utils.aoa_to_sheet(line_data);
 
@@ -386,6 +385,7 @@
                 }
 
                 const year = parsed_date.getFullYear();
+
                 const month = String(
                     parsed_date.getMonth() + 1
                 ).padStart(2, "0");
@@ -411,7 +411,11 @@
                 }
 
                 const allowed_extensions = ["xlsx", "xls"];
-                const extension = file.name.split(".").pop().toLowerCase();
+
+                const extension = file.name
+                    .split(".")
+                    .pop()
+                    .toLowerCase();
 
                 if (!allowed_extensions.includes(extension)) {
 
@@ -436,6 +440,7 @@
                     "subject": "subject",
                     "email cc": "email_cc",
                     "is announcement": "is_annoucement",
+
                     "announcement choice": "announcement_choice",
 
                     "elp start date": "elp_start_date",
@@ -489,9 +494,7 @@
                 }
 
 
-                // -----------------------------------------
                 // READ HEADER SHEET
-                // -----------------------------------------
 
                 const header_sheet = workbook.Sheets["Header"];
 
@@ -551,9 +554,7 @@
                 });
 
 
-                // -----------------------------------------
                 // READ LINES SHEET
-                // -----------------------------------------
 
                 const lines_sheet = workbook.Sheets["Lines"];
 
@@ -665,7 +666,9 @@
 
                 const ticket = this.header_data;
 
+
                 // Subject mandatory
+
                 if (this.is_blank(ticket.subject)) {
 
                     this.add_error(
@@ -678,6 +681,7 @@
 
 
                 // Announcement mandatory
+
                 const announcement = String(
                     ticket.is_annoucement ?? ""
                 ).trim().toLowerCase();
@@ -697,6 +701,7 @@
 
 
                 // Date fields
+
                 const date_fields = [
                     "elp_start_date",
                     "cif_start_date",
@@ -706,15 +711,18 @@
                 ];
 
                 const date_labels = {
+
                     elp_start_date: "ELP Start Date",
                     cif_start_date: "CIF Start Date",
                     influencer_start_date: "Influencer Start Date",
                     tp_launch_date: "TP Launch Date",
                     ecom_launch_date: "E-Commerce Launch Date"
+
                 };
 
 
                 // At least one date must be entered
+
                 const has_any_date = date_fields.some(
                     field => !this.is_blank(ticket[field])
                 );
@@ -730,7 +738,8 @@
                 }
 
 
-                // Validate and normalize date format
+                // Validate date format
+
                 for (const field of date_fields) {
 
                     const value = ticket[field];
@@ -759,7 +768,8 @@
                 }
 
 
-                // Validate CC email addresses
+                // Validate CC emails
+
                 if (!this.is_blank(ticket.email_cc)) {
 
                     const email_regex =
@@ -810,7 +820,6 @@
 
                 }
 
-
                 const price_fields = [
                     "pelp_price",
                     "cee_price",
@@ -835,6 +844,7 @@
 
 
                     // Mercury mandatory
+
                     if (!mercury) {
 
                         this.add_error(
@@ -846,7 +856,8 @@
                     }
 
 
-                    // Duplicate Mercury validation
+                    // Duplicate Mercury Code
+
                     if (mercury) {
 
                         if (mercury_set.has(mercury)) {
@@ -854,7 +865,7 @@
                             this.add_error(
                                 "Lines",
                                 row,
-                                `Mercury Code ${mercury} is entered more than once.`,
+                                `Duplicate Mercury Code ${mercury}.`,
                                 mercury
                             );
 
@@ -865,7 +876,8 @@
                     }
 
 
-                    // Validate prices
+                    // Validate all prices
+
                     for (const field of price_fields) {
 
                         const value = line[field];
@@ -927,7 +939,7 @@
 
             // =========================================
             // IDENTIFY SELECTED PRICE LISTS
-            // E-COMMERCE IS INTENTIONALLY EXCLUDED
+            // E-COMMERCE EXCLUDED
             // =========================================
 
             validate_pricelist() {
@@ -1000,7 +1012,6 @@
 
             // =========================================
             // PRICE LIST DATE VALIDATION
-            // PELP / CIF / INFL / TP ONLY
             // =========================================
 
             validate_price_date_dependencies() {
@@ -1075,7 +1086,6 @@
 
             // =========================================
             // E-COMMERCE DATE VALIDATION
-            // RSP BASELINE AND RSP ARE CHECKED SEPARATELY
             // =========================================
 
             validate_ecommerce_date() {
@@ -1117,7 +1127,6 @@
 
             // =========================================
             // E-COMMERCE ELP VALIDATION
-            // PRESERVED FROM THE EXISTING BUSINESS RULE
             // =========================================
 
             validate_ecom_elp_price() {
@@ -1196,43 +1205,42 @@
 
 
             // =========================================
-            // RUN ALL LOCAL VALIDATIONS
+            // RUN ALL VALIDATIONS
+            // IMPORTANT: NO EARLY RETURN
             // =========================================
 
             validate_excel_data() {
 
                 this.validation_errors = [];
 
+                // Run Header validations
                 this.validate_header();
+
+                // Run Lines validations
                 this.validate_lines();
 
-
-                if (this.validation_errors.length) {
-                    return false;
-                }
-
-
+                // Identify selected price lists
                 this.validate_pricelist();
 
+                // Run all dependent validations
                 this.validate_transfer_price();
 
                 this.validate_price_date_dependencies();
 
-                // E-Commerce is validated independently.
                 this.validate_ecommerce_date();
 
                 this.validate_ecom_elp_price();
 
                 this.set_announcement_choice();
 
-
+                // Return only after all validations finish
                 return this.validation_errors.length === 0;
 
             },
 
 
             // =========================================
-            // DOWNLOAD ERROR REPORT
+            // ERROR REPORT
             // =========================================
 
             download_error_report() {
@@ -1282,6 +1290,32 @@
 
 
             // =========================================
+            // CALCULATE VALIDATION COUNTS
+            // =========================================
+
+            calculate_line_counts() {
+
+                this.total_lines = this.line_data.length;
+
+                this.total_errors = this.validation_errors.length;
+
+                const error_row_set = new Set(
+                    this.validation_errors
+                        .filter(error => error.sheet === "Lines")
+                        .map(error => error.row)
+                );
+
+                this.error_lines = error_row_set.size;
+
+                this.valid_lines = Math.max(
+                    0,
+                    this.total_lines - this.error_lines
+                );
+
+            },
+
+
+            // =========================================
             // UPLOAD AND VALIDATE
             // =========================================
 
@@ -1299,40 +1333,38 @@
                 try {
 
                     // Step 1: Read Excel
+
                     const file_read = await this.read_excel_file();
 
                     if (!file_read) {
 
                         this.validation_completed = true;
 
-                        this.error_lines =
-                            this.validation_errors.length;
+                        this.calculate_line_counts();
 
                         return;
 
                     }
 
 
-                    // Step 2: Run client-side validations
+                    // Step 2: Run ALL client-side validations
+
                     const is_valid = this.validate_excel_data();
 
                     if (!is_valid) {
 
                         this.validation_completed = true;
 
-                        this.valid_lines = 0;
+                        this.calculate_line_counts();
 
-                        this.error_lines =
-                            this.validation_errors.length;
-
+                        // Do not call backend when local errors exist
                         return;
 
                     }
 
 
-                    // Step 3: Send original Excel file to backend.
-                    // Backend must independently validate the file
-                    // and check Mercury Codes against PDH.
+                    // Step 3: Backend validation
+                    // Backend should validate all Mercury Codes against PDH.
 
                     const form_data = new FormData();
 
@@ -1340,7 +1372,6 @@
                         "file",
                         this.selected_file
                     );
-
 
                     const response = await postFormData(
                         this.api_endpoints.bulk_upload,
@@ -1371,8 +1402,7 @@
 
                         this.validation_completed = true;
 
-                        this.error_lines =
-                            this.validation_errors.length;
+                        this.calculate_line_counts();
 
                         return;
 
@@ -1381,8 +1411,6 @@
 
                     const result = await response.json();
 
-
-                    // Combine backend validation results
                     if (result.errors?.length) {
 
                         this.validation_errors.push(
@@ -1391,24 +1419,9 @@
 
                     }
 
-
-                    this.total_lines = this.line_data.length;
-
-
-                    // Count distinct line rows containing errors
-                    const error_row_set = new Set(
-                        this.validation_errors
-                            .filter(error => error.sheet === "Lines")
-                            .map(error => error.row)
-                    );
-
-                    this.error_lines = error_row_set.size;
-
-                    this.valid_lines =
-                        Math.max(0, this.total_lines - this.error_lines);
-
-
                     this.validation_completed = true;
+
+                    this.calculate_line_counts();
 
 
                 } catch (error) {
@@ -1426,8 +1439,7 @@
 
                     this.validation_completed = true;
 
-                    this.error_lines =
-                        this.validation_errors.length;
+                    this.calculate_line_counts();
 
                 } finally {
 
@@ -1449,6 +1461,7 @@
                 this.total_lines = 0;
                 this.valid_lines = 0;
                 this.error_lines = 0;
+                this.total_errors = 0;
 
                 this.validation_errors = [];
 
@@ -1488,6 +1501,7 @@
 
 
     // Register Existing Vue Components
+
     Object.entries(vuejs_components).forEach(item => {
 
         bulk_upload.component(
@@ -1499,6 +1513,7 @@
 
 
     // Mount Vue Application
+
     bulk_upload.mount("#bulk_upload");
 
 </script>
