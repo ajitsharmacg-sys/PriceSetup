@@ -1,8 +1,11 @@
+
 {% load static %}
 {% load common_tags %}
 
 {% block bulk_upload %}
-<section id="bulk_upload" class="screen-navigation"
+
+<section id="bulk_upload"
+         class="screen-navigation"
          data-screen-name="Bulk Upload">
 
     <div v-if="current_screen === 'bulk_upload'">
@@ -31,20 +34,17 @@
                     <div class="alert alert-info">
                         <strong>Instructions:</strong>
                         <ul class="mb-0 mt-2">
-                            <li>Download and complete the Excel template.</li>
-                            <li>Do not rename the Header or Lines worksheets.</li>
+                            <li>Download the Excel template.</li>
                             <li>Complete the Header sheet using Field and Value columns.</li>
-                            <li>Enter Mercury Codes and requested prices in the Lines sheet.</li>
-                            <li>Product Group, Product Name and Model Budget will be retrieved from PDH.</li>
-                            <li>Each price list must have its corresponding start date.</li>
-                            <li>Client-side validation runs before server-side PDH validation.</li>
+                            <li>Enter Mercury Codes and pricing details in the Lines sheet.</li>
+                            <li>Do not enter Product Group, Product Name or Model Budget in Excel.</li>
+                            <li>Upload the completed file for validation.</li>
+                            <li>All validations must pass before proceeding with ticket creation.</li>
                         </ul>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">
-                            Select Excel File
-                        </label>
+                        <label class="form-label">Select Excel File</label>
 
                         <input type="file"
                                class="form-control"
@@ -52,12 +52,15 @@
                                @change="handle_file_change">
                     </div>
 
-                    <div v-if="selected_file" class="mb-3 text-success">
-                        <i class="bi bi-file-earmark-excel"></i>
-                        [[ selected_file.name ]]
-                        <span class="text-muted">
-                            ([[ format_file_size(selected_file.size) ]])
+                    <div v-if="selected_file" class="mb-3">
+                        <span class="text-success">
+                            <i class="bi bi-file-earmark-excel"></i>
+                            [[ selected_file.name ]]
                         </span>
+
+                        <small class="text-muted ms-2">
+                            ([[ format_file_size(selected_file.size) ]])
+                        </small>
                     </div>
 
                     <div class="d-flex gap-2">
@@ -70,7 +73,7 @@
                                   class="spinner-border spinner-border-sm me-1">
                             </span>
 
-                            [[ uploading ? 'Validating...' : 'Upload & Validate' ]]
+                            Upload & Validate
                         </button>
 
                         <button type="button"
@@ -95,14 +98,15 @@
                         Validation Failed
                     </span>
 
-                    <span v-else class="badge text-bg-success">
+                    <span v-else
+                          class="badge text-bg-success">
                         Validation Passed
                     </span>
                 </div>
 
                 <div class="card-body">
 
-                    <div class="row g-2">
+                    <div class="row">
                         <div class="col-md-4">
                             <div class="alert alert-info mb-2">
                                 <strong>Total Lines:</strong>
@@ -134,17 +138,16 @@
                             </h6>
 
                             <button type="button"
-                                    class="btn btn-sm btn-outline-secondary"
+                                    class="btn btn-outline-secondary btn-sm"
                                     @click="download_error_report">
+                                <i class="bi bi-download"></i>
                                 Download Error Report
                             </button>
                         </div>
 
-                        <div class="table-responsive"
-                             style="max-height: 420px; overflow-y: auto;">
-
-                            <table class="table table-bordered table-sm align-middle">
-                                <thead class="table-light sticky-top">
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm">
+                                <thead class="table-light">
                                     <tr>
                                         <th>Sheet</th>
                                         <th>Row</th>
@@ -157,8 +160,8 @@
                                     <tr v-for="(error, index) in validation_errors"
                                         :key="index">
 
-                                        <td>[[ error.sheet || 'Excel' ]]</td>
-                                        <td>[[ error.row ?? '-' ]]</td>
+                                        <td>[[ error.sheet ]]</td>
+                                        <td>[[ error.row ]]</td>
                                         <td>[[ error.mercury_code || '-' ]]</td>
 
                                         <td class="text-danger">
@@ -168,12 +171,12 @@
                                 </tbody>
                             </table>
                         </div>
+
                     </div>
 
                     <div v-else class="alert alert-success mt-3 mb-0">
                         <i class="bi bi-check-circle"></i>
-                        Client-side and server-side validation completed successfully.
-                        No Ticket has been created by this validation step.
+                        Excel and backend validation completed successfully.
                     </div>
 
                 </div>
@@ -181,6 +184,7 @@
 
         </div>
     </div>
+
 </section>
 
 
@@ -221,15 +225,20 @@
 
                 validation_errors: [],
 
+                // Parsed Excel data
                 header_data: {},
                 line_data: [],
 
+                // Selected price lists
                 pricelist: [],
+
+                // Derived announcement choice
                 announcement_choice: "",
 
                 api_endpoints: {
                     bulk_upload: "/pricerequest/api/v1/bulk-upload/"
                 }
+
             };
         },
 
@@ -244,7 +253,8 @@
 
                 const workbook = utils.book_new();
 
-                const header_rows = [
+                // HEADER SHEET - VERTICAL FORMAT
+                const header_data = [
                     ["Field", "Value"],
                     ["Subject", ""],
                     ["Email CC", ""],
@@ -257,7 +267,7 @@
                     ["Comments", ""]
                 ];
 
-                const header_sheet = utils.aoa_to_sheet(header_rows);
+                const header_sheet = utils.aoa_to_sheet(header_data);
 
                 header_sheet["!cols"] = [
                     { wch: 30 },
@@ -271,20 +281,23 @@
                 );
 
 
-                const line_rows = [[
-                    "MercuryCode",
-                    "PELP",
-                    "CEE",
-                    "CEA",
-                    "CME",
-                    "CSA",
-                    "INFL",
-                    "TP",
-                    "RSPBaseLine",
-                    "RSP"
-                ]];
+                // LINES SHEET
+                const line_data = [
+                    [
+                        "MercuryCode",
+                        "PELP",
+                        "CEE",
+                        "CEA",
+                        "CME",
+                        "CSA",
+                        "INFL",
+                        "TP",
+                        "RSPBaseLine",
+                        "RSP"
+                    ]
+                ];
 
-                const line_sheet = utils.aoa_to_sheet(line_rows);
+                const line_sheet = utils.aoa_to_sheet(line_data);
 
                 line_sheet["!cols"] = [
                     { wch: 20 },
@@ -309,6 +322,7 @@
                     workbook,
                     "Price_Request_Bulk_Upload_Template.xlsx"
                 );
+
             },
 
 
@@ -319,21 +333,12 @@
             add_error(sheet, row, message, mercury_code = "") {
 
                 this.validation_errors.push({
-                    sheet,
-                    row,
-                    mercury_code,
-                    message
+                    sheet: sheet,
+                    row: row,
+                    mercury_code: mercury_code,
+                    message: message
                 });
-            },
 
-
-            format_file_size(bytes) {
-
-                if (!Number.isFinite(bytes)) return "";
-
-                return bytes < 1024 * 1024
-                    ? `${(bytes / 1024).toFixed(1)} KB`
-                    : `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
             },
 
 
@@ -342,6 +347,18 @@
                 return value === null ||
                     value === undefined ||
                     String(value).trim() === "";
+
+            },
+
+
+            format_file_size(bytes) {
+
+                if (!bytes) {
+                    return "0 KB";
+                }
+
+                return (bytes / 1024).toFixed(2) + " KB";
+
             },
 
 
@@ -351,125 +368,66 @@
                     return "";
                 }
 
-                if (value instanceof Date &&
-                    !Number.isNaN(value.getTime())) {
-
-                    const year = value.getFullYear();
-                    const month = String(value.getMonth() + 1).padStart(2, "0");
-                    const day = String(value.getDate()).padStart(2, "0");
-
-                    return `${year}-${month}-${day}`;
-                }
-
                 return String(value).trim();
+
             },
 
 
             normalize_date(value) {
 
-                if (this.is_blank(value)) return "";
-
-                if (value instanceof Date &&
-                    !Number.isNaN(value.getTime())) {
-
-                    return this.cell_to_string(value);
+                if (this.is_blank(value)) {
+                    return "";
                 }
 
-                const text = String(value).trim();
+                const parsed_date = new Date(value);
 
-                // YYYY-MM-DD
-                let match = text.match(
-                    /^(\d{4})-(\d{1,2})-(\d{1,2})$/
-                );
-
-                if (match) {
-
-                    const [, y, m, d] = match;
-
-                    const date = new Date(
-                        Number(y),
-                        Number(m) - 1,
-                        Number(d)
-                    );
-
-                    if (
-                        date.getFullYear() === Number(y) &&
-                        date.getMonth() === Number(m) - 1 &&
-                        date.getDate() === Number(d)
-                    ) {
-                        return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                    }
-
+                if (Number.isNaN(parsed_date.getTime())) {
                     return null;
                 }
 
-                // DD/MM/YYYY or DD-MM-YYYY
-                match = text.match(
-                    /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/
-                );
+                const year = parsed_date.getFullYear();
+                const month = String(
+                    parsed_date.getMonth() + 1
+                ).padStart(2, "0");
 
-                if (match) {
+                const day = String(
+                    parsed_date.getDate()
+                ).padStart(2, "0");
 
-                    const [, d, m, y] = match;
+                return `${year}-${month}-${day}`;
 
-                    const date = new Date(
-                        Number(y),
-                        Number(m) - 1,
-                        Number(d)
-                    );
-
-                    if (
-                        date.getFullYear() === Number(y) &&
-                        date.getMonth() === Number(m) - 1 &&
-                        date.getDate() === Number(d)
-                    ) {
-                        return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-                    }
-
-                    return null;
-                }
-
-                return null;
             },
 
-
-            // =========================================
-            // FILE SELECTION
-            // =========================================
 
             handle_file_change(event) {
 
                 this.reset_validation();
 
-                const file = event.target.files?.[0] || null;
+                const file = event.target.files[0];
 
                 if (!file) {
                     this.selected_file = null;
                     return;
                 }
 
-                const extension = file.name
-                    .split(".")
-                    .pop()
-                    .toLowerCase();
+                const allowed_extensions = ["xlsx", "xls"];
+                const extension = file.name.split(".").pop().toLowerCase();
 
-                if (!["xlsx", "xls"].includes(extension)) {
+                if (!allowed_extensions.includes(extension)) {
 
-                    alert("Please select a valid .xlsx or .xls Excel file.");
+                    alert("Please select a valid Excel file.");
 
                     event.target.value = "";
                     this.selected_file = null;
 
                     return;
+
                 }
 
                 this.selected_file = file;
+
             },
 
-
-            // =========================================
-            // HEADER FIELD MAPPING
-            // =========================================
 
             normalize_header_field(field) {
 
@@ -487,11 +445,13 @@
                     "e-commerce launch date": "ecom_launch_date",
 
                     "comments": "comments"
+
                 };
 
                 return mapping[
-                    String(field ?? "").trim().toLowerCase()
+                    String(field || "").trim().toLowerCase()
                 ] || "";
+
             },
 
 
@@ -505,10 +465,9 @@
 
                 const workbook = read(buffer, {
                     type: "array",
-                    cellDates: true
+                    cellDates: false
                 });
 
-                // Required worksheets
                 const required_sheets = ["Header", "Lines"];
 
                 for (const sheet of required_sheets) {
@@ -520,7 +479,9 @@
                             "-",
                             `Required worksheet '${sheet}' is missing.`
                         );
+
                     }
+
                 }
 
                 if (this.validation_errors.length) {
@@ -528,17 +489,18 @@
                 }
 
 
-                // -------------------------------------
-                // HEADER SHEET
-                // -------------------------------------
+                // -----------------------------------------
+                // READ HEADER SHEET
+                // -----------------------------------------
+
+                const header_sheet = workbook.Sheets["Header"];
 
                 const header_rows = utils.sheet_to_json(
-                    workbook.Sheets.Header,
+                    header_sheet,
                     {
                         header: 1,
                         defval: "",
-                        raw: true,
-                        blankrows: true
+                        raw: false
                     }
                 );
 
@@ -551,6 +513,7 @@
                     );
 
                     return false;
+
                 }
 
                 const header_columns = header_rows[0].map(
@@ -559,73 +522,47 @@
 
                 if (
                     header_columns[0] !== "field" ||
-                    header_columns[1] !== "value"
+                    header_columns[1] !== "value" ||
+                    header_columns.length !== 2
                 ) {
 
                     this.add_error(
                         "Header",
                         1,
-                        "Header sheet must contain Field and Value columns."
+                        "Header sheet must contain exactly Field and Value columns."
                     );
 
                     return false;
-                }
 
+                }
 
                 this.header_data = {};
 
-                const seen_header_fields = new Set();
+                header_rows.slice(1).forEach(row => {
 
-                header_rows.slice(1).forEach((row, index) => {
-
-                    const field_label = String(row[0] ?? "").trim();
-
-                    if (!field_label) return;
-
-                    const field = this.normalize_header_field(field_label);
+                    const field = this.normalize_header_field(row[0]);
 
                     if (!field) {
-
-                        this.add_error(
-                            "Header",
-                            index + 2,
-                            `Unknown header field '${field_label}'.`
-                        );
-
                         return;
                     }
 
-                    if (seen_header_fields.has(field)) {
-
-                        this.add_error(
-                            "Header",
-                            index + 2,
-                            `Header field '${field_label}' is duplicated.`
-                        );
-
-                        return;
-                    }
-
-                    seen_header_fields.add(field);
-
-                    this.header_data[field] = row[1] instanceof Date
-                        ? this.cell_to_string(row[1])
-                        : String(row[1] ?? "").trim();
+                    this.header_data[field] = this.cell_to_string(row[1]);
 
                 });
 
 
-                // -------------------------------------
-                // LINES SHEET
-                // -------------------------------------
+                // -----------------------------------------
+                // READ LINES SHEET
+                // -----------------------------------------
+
+                const lines_sheet = workbook.Sheets["Lines"];
 
                 const lines_rows = utils.sheet_to_json(
-                    workbook.Sheets.Lines,
+                    lines_sheet,
                     {
                         header: 1,
                         defval: "",
-                        raw: true,
-                        blankrows: true
+                        raw: false
                     }
                 );
 
@@ -638,8 +575,8 @@
                     );
 
                     return false;
-                }
 
+                }
 
                 const expected_columns = [
                     "mercurycode",
@@ -661,18 +598,18 @@
                 if (
                     actual_columns.length !== expected_columns.length ||
                     expected_columns.some(
-                        (column, index) =>
-                            actual_columns[index] !== column
+                        (column, index) => actual_columns[index] !== column
                     )
                 ) {
 
                     this.add_error(
                         "Lines",
                         1,
-                        `Lines sheet columns must be exactly: ${expected_columns.join(", ")}.`
+                        "Lines sheet columns do not match the Price Request Line Template."
                     );
 
                     return false;
+
                 }
 
 
@@ -682,44 +619,41 @@
 
                         excel_row: index + 2,
 
-                        mercury: String(row[0] ?? "")
-                            .trim()
-                            .toUpperCase(),
+                        mercury: this.cell_to_string(row[0]).toUpperCase(),
 
-                        pelp_price: row[1],
-                        cee_price: row[2],
-                        cea_price: row[3],
-                        cme_price: row[4],
-                        csa_price: row[5],
-                        influencer_price: row[6],
-                        tp_price: row[7],
-                        rsp_baseline: row[8],
-                        rsp_price: row[9]
+                        pelp_price: this.cell_to_string(row[1]),
+                        cee_price: this.cell_to_string(row[2]),
+                        cea_price: this.cell_to_string(row[3]),
+                        cme_price: this.cell_to_string(row[4]),
+                        csa_price: this.cell_to_string(row[5]),
+                        influencer_price: this.cell_to_string(row[6]),
+                        tp_price: this.cell_to_string(row[7]),
+                        rsp_baseline: this.cell_to_string(row[8]),
+                        rsp_price: this.cell_to_string(row[9])
 
                     }))
                     .filter(line => {
 
-                        const values = [
-                            line.mercury,
-                            line.pelp_price,
-                            line.cee_price,
-                            line.cea_price,
-                            line.cme_price,
-                            line.csa_price,
-                            line.influencer_price,
-                            line.tp_price,
-                            line.rsp_baseline,
-                            line.rsp_price
-                        ];
+                        return line.mercury ||
+                            [
+                                line.pelp_price,
+                                line.cee_price,
+                                line.cea_price,
+                                line.cme_price,
+                                line.csa_price,
+                                line.influencer_price,
+                                line.tp_price,
+                                line.rsp_baseline,
+                                line.rsp_price
+                            ].some(value => !this.is_blank(value));
 
-                        return values.some(
-                            value => !this.is_blank(value)
-                        );
                     });
+
 
                 this.total_lines = this.line_data.length;
 
                 return true;
+
             },
 
 
@@ -739,6 +673,7 @@
                         2,
                         "Subject is mandatory."
                     );
+
                 }
 
 
@@ -755,16 +690,13 @@
                         "Is Announcement is mandatory. Enter Yes or No."
                     );
 
-                } else {
-
-                    ticket.is_annoucement = [
-                        "yes",
-                        "true"
-                    ].includes(announcement);
                 }
 
+                ticket.is_annoucement =
+                    ["yes", "true"].includes(announcement);
 
-                // Date validation
+
+                // Date fields
                 const date_fields = [
                     "elp_start_date",
                     "cif_start_date",
@@ -773,6 +705,32 @@
                     "ecom_launch_date"
                 ];
 
+                const date_labels = {
+                    elp_start_date: "ELP Start Date",
+                    cif_start_date: "CIF Start Date",
+                    influencer_start_date: "Influencer Start Date",
+                    tp_launch_date: "TP Launch Date",
+                    ecom_launch_date: "E-Commerce Launch Date"
+                };
+
+
+                // At least one date must be entered
+                const has_any_date = date_fields.some(
+                    field => !this.is_blank(ticket[field])
+                );
+
+                if (!has_any_date) {
+
+                    this.add_error(
+                        "Header",
+                        "-",
+                        "At least one date must be entered."
+                    );
+
+                }
+
+
+                // Validate and normalize date format
                 for (const field of date_fields) {
 
                     const value = ticket[field];
@@ -782,64 +740,55 @@
                         continue;
                     }
 
-                    const normalized = this.normalize_date(value);
+                    const normalized_date = this.normalize_date(value);
 
-                    if (normalized === null) {
+                    if (!normalized_date) {
 
                         this.add_error(
                             "Header",
                             "-",
-                            `Invalid date for ${field.replaceAll("_", " ")}. Use YYYY-MM-DD or DD/MM/YYYY.`
+                            `Invalid date format for ${date_labels[field]}.`
                         );
 
                     } else {
 
-                        ticket[field] = normalized;
+                        ticket[field] = normalized_date;
+
                     }
+
                 }
 
 
-                // At least one date must be entered
-                if (
-                    !date_fields.some(
-                        field => !this.is_blank(ticket[field])
-                    )
-                ) {
-
-                    this.add_error(
-                        "Header",
-                        "-",
-                        "At least one start/launch date must be entered."
-                    );
-                }
-
-
-                // Email CC validation
+                // Validate CC email addresses
                 if (!this.is_blank(ticket.email_cc)) {
 
-                    const emails = String(ticket.email_cc)
+                    const email_regex =
+                        /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
+                    const emails = ticket.email_cc
                         .replace(/\n/g, "")
                         .split(";")
                         .map(email => email.trim())
-                        .filter(Boolean);
+                        .filter(email => email !== "");
 
-                    const email_regex =
-                        /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i;
-
-                    emails.forEach(email => {
+                    for (const email of emails) {
 
                         if (!email_regex.test(email)) {
 
                             this.add_error(
                                 "Header",
                                 3,
-                                `Invalid email address '${email}'. Separate multiple addresses using semicolons (;).`
+                                `Invalid email address: ${email}. Separate multiple email addresses using semicolons (;).`
                             );
+
                         }
-                    });
+
+                    }
 
                     ticket.email_cc = emails.join(";");
+
                 }
+
             },
 
 
@@ -854,10 +803,11 @@
                     this.add_error(
                         "Lines",
                         "-",
-                        "No line items found. Enter at least one line."
+                        "No lines are present. Please enter at least one line."
                     );
 
                     return;
+
                 }
 
 
@@ -873,9 +823,9 @@
                     "rsp_price"
                 ];
 
-                const mercury_rows = new Map();
+                const mercury_set = new Set();
 
-                let has_any_nonzero_price = false;
+                let has_any_price = false;
 
 
                 for (const line of this.line_data) {
@@ -884,7 +834,7 @@
                     const mercury = line.mercury;
 
 
-                    // Mercury Code mandatory
+                    // Mercury mandatory
                     if (!mercury) {
 
                         this.add_error(
@@ -893,26 +843,29 @@
                             "Mercury Code is mandatory."
                         );
 
-                    } else {
+                    }
 
-                        // Duplicate Mercury Code
-                        if (mercury_rows.has(mercury)) {
+
+                    // Duplicate Mercury validation
+                    if (mercury) {
+
+                        if (mercury_set.has(mercury)) {
 
                             this.add_error(
                                 "Lines",
                                 row,
-                                `Duplicate Mercury Code '${mercury}'. First entered on row ${mercury_rows.get(mercury)}.`,
+                                `Mercury Code ${mercury} is entered more than once.`,
                                 mercury
                             );
 
-                        } else {
-
-                            mercury_rows.set(mercury, row);
                         }
+
+                        mercury_set.add(mercury);
+
                     }
 
 
-                    // Validate price fields
+                    // Validate prices
                     for (const field of price_fields) {
 
                         const value = line[field];
@@ -922,9 +875,7 @@
                             continue;
                         }
 
-                        const numeric_value = typeof value === "number"
-                            ? value
-                            : Number(String(value).replace(/,/g, "").trim());
+                        const numeric_value = Number(value);
 
                         if (!Number.isFinite(numeric_value)) {
 
@@ -936,6 +887,7 @@
                             );
 
                             continue;
+
                         }
 
                         if (numeric_value < 0) {
@@ -943,35 +895,39 @@
                             this.add_error(
                                 "Lines",
                                 row,
-                                `${field.replaceAll("_", " ")} cannot be negative.`,
+                                "The requested price cannot be negative.",
                                 mercury
                             );
 
-                            continue;
                         }
 
                         line[field] = numeric_value;
 
                         if (numeric_value > 0) {
-                            has_any_nonzero_price = true;
+                            has_any_price = true;
                         }
+
                     }
+
                 }
 
 
-                if (!has_any_nonzero_price) {
+                if (!has_any_price) {
 
                     this.add_error(
                         "Lines",
                         "-",
-                        "At least one price greater than zero must be entered across the request."
+                        "At least one positive price must be entered across the request."
                     );
+
                 }
+
             },
 
 
             // =========================================
             // IDENTIFY SELECTED PRICE LISTS
+            // E-COMMERCE IS INTENTIONALLY EXCLUDED
             // =========================================
 
             validate_pricelist() {
@@ -986,30 +942,65 @@
                     cme_price: "cme",
                     csa_price: "csa",
                     influencer_price: "infl",
-                    tp_price: "tp",
-                    rsp_baseline: "rsp_baseline",
-                    rsp_price: "rsp"
+                    tp_price: "tp"
 
                 };
+
 
                 for (const line of this.line_data) {
 
                     for (const [field, type] of Object.entries(price_map)) {
 
+                        const value = line[field];
+
                         if (
-                            Number(line[field]) > 0 &&
+                            value !== null &&
+                            value !== "" &&
+                            value !== undefined &&
+                            Number(value) > 0 &&
                             !this.pricelist.includes(type)
                         ) {
 
                             this.pricelist.push(type);
+
                         }
+
                     }
+
                 }
+
             },
 
 
             // =========================================
-            // PRICE AND DATE DEPENDENCY VALIDATION
+            // TRANSFER PRICE VALIDATION
+            // =========================================
+
+            validate_transfer_price() {
+
+                const is_only_transfer_price =
+                    this.pricelist.length === 1 &&
+                    this.pricelist[0] === "tp";
+
+                if (
+                    is_only_transfer_price &&
+                    this.header_data.is_annoucement === true
+                ) {
+
+                    this.add_error(
+                        "Header",
+                        4,
+                        "The request contains only Transfer Price (TP). Announcement must be set to No."
+                    );
+
+                }
+
+            },
+
+
+            // =========================================
+            // PRICE LIST DATE VALIDATION
+            // PELP / CIF / INFL / TP ONLY
             // =========================================
 
             validate_price_date_dependencies() {
@@ -1040,12 +1031,6 @@
                         keys: ["tp"],
                         field: "tp_launch_date",
                         label: "TP Launch Date"
-                    },
-
-                    {
-                        keys: ["rsp_baseline", "rsp"],
-                        field: "ecom_launch_date",
-                        label: "E-Commerce Launch Date"
                     }
 
                 ];
@@ -1053,7 +1038,7 @@
 
                 for (const rule of rules) {
 
-                    const has_price = rule.keys.some(
+                    const pricelist_has_value = rule.keys.some(
                         key => this.pricelist.includes(key)
                     );
 
@@ -1062,47 +1047,101 @@
                     );
 
 
-                    if (has_price && !has_date) {
+                    if (pricelist_has_value && !has_date) {
 
                         this.add_error(
                             "Header",
                             "-",
-                            `${rule.label} is mandatory because its corresponding price is entered.`
+                            `${rule.label} is mandatory because the corresponding price list has a positive value.`
                         );
 
-                    } else if (!has_price && has_date) {
-
-                        this.add_error(
-                            "Header",
-                            "-",
-                            `${rule.label} must be empty because its corresponding price is not entered.`
-                        );
                     }
+
+
+                    if (!pricelist_has_value && has_date) {
+
+                        this.add_error(
+                            "Header",
+                            "-",
+                            `${rule.label} must be empty because the corresponding price list is blank or zero.`
+                        );
+
+                    }
+
                 }
+
             },
 
 
             // =========================================
-            // TRANSFER PRICE VALIDATION
+            // E-COMMERCE DATE VALIDATION
+            // RSP BASELINE AND RSP ARE CHECKED SEPARATELY
             // =========================================
 
-            validate_transfer_price() {
+            validate_ecommerce_date() {
 
-                const only_tp =
-                    this.pricelist.length === 1 &&
-                    this.pricelist[0] === "tp";
+                const ticket = this.header_data;
+
+                const has_ecom_price = this.line_data.some(line => {
+
+                    return Number(line.rsp_baseline || 0) > 0 ||
+                        Number(line.rsp_price || 0) > 0;
+
+                });
+
+                const has_ecom_date = !this.is_blank(
+                    ticket.ecom_launch_date
+                );
+
+
+                if (has_ecom_price && !has_ecom_date) {
+
+                    this.add_error(
+                        "Header",
+                        "-",
+                        "E-Commerce Launch Date is mandatory because RSP Baseline or RSP price is entered."
+                    );
+
+                } else if (!has_ecom_price && has_ecom_date) {
+
+                    this.add_error(
+                        "Header",
+                        "-",
+                        "E-Commerce Launch Date must be empty because neither RSP Baseline nor RSP price is entered."
+                    );
+
+                }
+
+            },
+
+
+            // =========================================
+            // E-COMMERCE ELP VALIDATION
+            // PRESERVED FROM THE EXISTING BUSINESS RULE
+            // =========================================
+
+            validate_ecom_elp_price() {
+
+                const ticket = this.header_data;
 
                 if (
-                    only_tp &&
-                    this.header_data.is_annoucement === true
+                    !this.is_blank(ticket.ecom_launch_date) &&
+                    [
+                        ticket.elp_start_date,
+                        ticket.cif_start_date,
+                        ticket.tp_launch_date,
+                        ticket.influencer_start_date
+                    ].every(date => this.is_blank(date))
                 ) {
 
                     this.add_error(
                         "Header",
-                        4,
-                        "The request contains only Transfer Price (TP). Is Announcement must be No."
+                        "-",
+                        "ELP (Price & Date) is required for Baseline RSP value."
                     );
+
                 }
+
             },
 
 
@@ -1114,19 +1153,28 @@
 
                 const ticket = this.header_data;
 
+                const has_itcg = this.pricelist.includes("pelp");
+
+                const has_drbg = [
+                    "cee",
+                    "cea",
+                    "cme",
+                    "csa"
+                ].some(code => this.pricelist.includes(code));
+
+
                 if (ticket.is_annoucement === true) {
 
-                    const has_itcg = this.pricelist.includes("pelp");
+                    if (has_itcg || has_drbg) {
 
-                    const has_drbg = [
-                        "cee",
-                        "cea",
-                        "cme",
-                        "csa"
-                    ].some(code => this.pricelist.includes(code));
+                        this.announcement_choice =
+                            has_itcg && has_drbg
+                                ? "ITCG_DRBG"
+                                : has_itcg
+                                    ? "ITCG"
+                                    : "DRBG";
 
-
-                    if (!has_itcg && !has_drbg) {
+                    } else {
 
                         this.add_error(
                             "Header",
@@ -1134,27 +1182,21 @@
                             "Announcement Choice cannot be derived. Enter PELP or CIF pricing, or set Is Announcement to No."
                         );
 
-                        return;
                     }
-
-                    this.announcement_choice =
-                        has_itcg && has_drbg
-                            ? "ITCG_DRBG"
-                            : has_itcg
-                                ? "ITCG"
-                                : "DRBG";
 
                 } else {
 
                     this.announcement_choice = "NO_ANNOUNCEMENT";
+
                 }
 
                 ticket.announcement_choice = this.announcement_choice;
+
             },
 
 
             // =========================================
-            // RUN ALL CLIENT-SIDE VALIDATIONS
+            // RUN ALL LOCAL VALIDATIONS
             // =========================================
 
             validate_excel_data() {
@@ -1164,237 +1206,33 @@
                 this.validate_header();
                 this.validate_lines();
 
-                // Stop if basic validation has failed
+
                 if (this.validation_errors.length) {
                     return false;
                 }
 
+
                 this.validate_pricelist();
-                this.validate_price_date_dependencies();
+
                 this.validate_transfer_price();
+
+                this.validate_price_date_dependencies();
+
+                // E-Commerce is validated independently.
+                this.validate_ecommerce_date();
+
+                this.validate_ecom_elp_price();
+
                 this.set_announcement_choice();
 
+
                 return this.validation_errors.length === 0;
+
             },
 
 
             // =========================================
-            // CALCULATE LINE COUNTS
-            // =========================================
-
-            calculate_line_counts() {
-
-                const rows_with_errors = new Set(
-                    this.validation_errors
-                        .filter(error =>
-                            error.sheet === "Lines" &&
-                            Number.isInteger(Number(error.row))
-                        )
-                        .map(error => Number(error.row))
-                );
-
-                this.error_lines = rows_with_errors.size;
-
-                this.valid_lines = Math.max(
-                    0,
-                    this.total_lines - this.error_lines
-                );
-            },
-
-
-            // =========================================
-            // UPLOAD AND VALIDATE
-            // =========================================
-
-            async upload_and_validate() {
-
-                if (!this.selected_file || this.uploading) {
-                    return;
-                }
-
-                this.uploading = true;
-                this.reset_validation();
-
-                try {
-
-                    // Step 1: Read Excel
-                    const file_read = await this.read_excel_file();
-
-                    if (!file_read) {
-
-                        this.validation_completed = true;
-                        this.calculate_line_counts();
-
-                        return;
-                    }
-
-
-                    // Step 2: Client-side validation
-                    const is_valid = this.validate_excel_data();
-
-                    if (!is_valid) {
-
-                        this.validation_completed = true;
-                        this.calculate_line_counts();
-
-                        return;
-                    }
-
-
-                    // Step 3: Server-side PDH validation
-                    const form_data = new FormData();
-
-                    form_data.append(
-                        "file",
-                        this.selected_file
-                    );
-
-                    const response = await postFormData(
-                        this.api_endpoints.bulk_upload,
-                        form_data
-                    );
-
-
-                    if (!response.ok) {
-
-                        let error_data = {};
-
-                        try {
-                            error_data = await response.json();
-                        } catch (_) {
-                            // Non-JSON response
-                        }
-
-                        const backend_errors =
-                            error_data.errors ||
-                            error_data.missing_mercury_codes ||
-                            [];
-
-                        if (Array.isArray(backend_errors)) {
-
-                            backend_errors.forEach(error => {
-
-                                if (error.message) {
-
-                                    this.validation_errors.push(error);
-
-                                } else {
-
-                                    const code = error.mercury_code || "";
-
-                                    const rows = error.excel_rows ||
-                                        [error.row || "-"];
-
-                                    rows.forEach(row => {
-
-                                        this.add_error(
-                                            "Lines",
-                                            row,
-                                            error.message ||
-                                            `Mercury Code '${code}' was not found in PDH.`,
-                                            code
-                                        );
-                                    });
-                                }
-                            });
-                        }
-
-                        if (!this.validation_errors.length) {
-
-                            this.add_error(
-                                "Server",
-                                "-",
-                                error_data.detail ||
-                                error_data.message ||
-                                "Server-side validation failed."
-                            );
-                        }
-
-                        this.validation_completed = true;
-                        this.calculate_line_counts();
-
-                        return;
-                    }
-
-
-                    // Step 4: Process successful response
-                    const result = await response.json();
-
-                    const backend_errors =
-                        result.errors ||
-                        result.missing_mercury_codes ||
-                        [];
-
-                    if (Array.isArray(backend_errors)) {
-
-                        backend_errors.forEach(error => {
-
-                            if (error.message) {
-
-                                this.validation_errors.push(error);
-
-                            } else {
-
-                                const code = error.mercury_code || "";
-
-                                const rows = error.excel_rows ||
-                                    [error.row || "-"];
-
-                                rows.forEach(row => {
-
-                                    this.add_error(
-                                        "Lines",
-                                        row,
-                                        error.message ||
-                                        `Mercury Code '${code}' was not found in PDH.`,
-                                        code
-                                    );
-                                });
-                            }
-                        });
-                    }
-
-                    if (
-                        result.status === "validation_failed" &&
-                        !this.validation_errors.length
-                    ) {
-
-                        this.add_error(
-                            "Server",
-                            "-",
-                            result.message || "Server-side validation failed."
-                        );
-                    }
-
-                    this.validation_completed = true;
-                    this.calculate_line_counts();
-
-                } catch (error) {
-
-                    console.error(
-                        "Bulk upload validation error:",
-                        error
-                    );
-
-                    this.add_error(
-                        "Excel",
-                        "-",
-                        error?.message ||
-                        "Unable to validate the uploaded file. Please check the file and try again."
-                    );
-
-                    this.validation_completed = true;
-                    this.calculate_line_counts();
-
-                } finally {
-
-                    this.uploading = false;
-                }
-            },
-
-
-            // =========================================
-            // DOWNLOAD VALIDATION ERROR REPORT
+            // DOWNLOAD ERROR REPORT
             // =========================================
 
             download_error_report() {
@@ -1403,27 +1241,31 @@
                     return;
                 }
 
-                const rows = [
-                    ["Sheet", "Row", "Mercury Code", "Error"],
-
-                    ...this.validation_errors.map(error => [
-                        error.sheet || "Excel",
-                        error.row ?? "-",
-                        error.mercury_code || "-",
-                        error.message || ""
-                    ])
+                const report_data = [
+                    ["Sheet", "Row", "Mercury Code", "Error"]
                 ];
 
-                const worksheet = utils.aoa_to_sheet(rows);
+                this.validation_errors.forEach(error => {
+
+                    report_data.push([
+                        error.sheet,
+                        error.row,
+                        error.mercury_code || "",
+                        error.message
+                    ]);
+
+                });
+
+                const workbook = utils.book_new();
+
+                const worksheet = utils.aoa_to_sheet(report_data);
 
                 worksheet["!cols"] = [
                     { wch: 15 },
-                    { wch: 12 },
+                    { wch: 10 },
                     { wch: 22 },
                     { wch: 90 }
                 ];
-
-                const workbook = utils.book_new();
 
                 utils.book_append_sheet(
                     workbook,
@@ -1435,6 +1277,164 @@
                     workbook,
                     "Price_Request_Bulk_Upload_Errors.xlsx"
                 );
+
+            },
+
+
+            // =========================================
+            // UPLOAD AND VALIDATE
+            // =========================================
+
+            async upload_and_validate() {
+
+                if (!this.selected_file) {
+                    return;
+                }
+
+                this.uploading = true;
+
+                this.reset_validation();
+
+
+                try {
+
+                    // Step 1: Read Excel
+                    const file_read = await this.read_excel_file();
+
+                    if (!file_read) {
+
+                        this.validation_completed = true;
+
+                        this.error_lines =
+                            this.validation_errors.length;
+
+                        return;
+
+                    }
+
+
+                    // Step 2: Run client-side validations
+                    const is_valid = this.validate_excel_data();
+
+                    if (!is_valid) {
+
+                        this.validation_completed = true;
+
+                        this.valid_lines = 0;
+
+                        this.error_lines =
+                            this.validation_errors.length;
+
+                        return;
+
+                    }
+
+
+                    // Step 3: Send original Excel file to backend.
+                    // Backend must independently validate the file
+                    // and check Mercury Codes against PDH.
+
+                    const form_data = new FormData();
+
+                    form_data.append(
+                        "file",
+                        this.selected_file
+                    );
+
+
+                    const response = await postFormData(
+                        this.api_endpoints.bulk_upload,
+                        form_data
+                    );
+
+
+                    if (!response.ok) {
+
+                        const error_data = await response.json();
+
+                        if (Array.isArray(error_data.errors)) {
+
+                            this.validation_errors.push(
+                                ...error_data.errors
+                            );
+
+                        } else {
+
+                            this.add_error(
+                                "Excel",
+                                "-",
+                                error_data.detail ||
+                                "Backend validation failed."
+                            );
+
+                        }
+
+                        this.validation_completed = true;
+
+                        this.error_lines =
+                            this.validation_errors.length;
+
+                        return;
+
+                    }
+
+
+                    const result = await response.json();
+
+
+                    // Combine backend validation results
+                    if (result.errors?.length) {
+
+                        this.validation_errors.push(
+                            ...result.errors
+                        );
+
+                    }
+
+
+                    this.total_lines = this.line_data.length;
+
+
+                    // Count distinct line rows containing errors
+                    const error_row_set = new Set(
+                        this.validation_errors
+                            .filter(error => error.sheet === "Lines")
+                            .map(error => error.row)
+                    );
+
+                    this.error_lines = error_row_set.size;
+
+                    this.valid_lines =
+                        Math.max(0, this.total_lines - this.error_lines);
+
+
+                    this.validation_completed = true;
+
+
+                } catch (error) {
+
+                    console.error(
+                        "Bulk upload validation error:",
+                        error
+                    );
+
+                    this.add_error(
+                        "Excel",
+                        "-",
+                        "Unable to validate the uploaded file. Please check the Excel file and try again."
+                    );
+
+                    this.validation_completed = true;
+
+                    this.error_lines =
+                        this.validation_errors.length;
+
+                } finally {
+
+                    this.uploading = false;
+
+                }
+
             },
 
 
@@ -1456,7 +1456,9 @@
                 this.line_data = [];
 
                 this.pricelist = [];
+
                 this.announcement_choice = "";
+
             },
 
 
@@ -1477,6 +1479,7 @@
                 if (file_input) {
                     file_input.value = "";
                 }
+
             }
 
         }
@@ -1485,11 +1488,14 @@
 
 
     // Register Existing Vue Components
-    Object.entries(vuejs_components).forEach(
-        ([name, component]) => {
-            bulk_upload.component(name, component);
-        }
-    );
+    Object.entries(vuejs_components).forEach(item => {
+
+        bulk_upload.component(
+            item[0],
+            item[1]
+        );
+
+    });
 
 
     // Mount Vue Application
