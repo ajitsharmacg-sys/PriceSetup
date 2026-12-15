@@ -1,4 +1,50 @@
 
+getResponsibility(promotionCategory) {
+    const responsibilityMapping = {
+        "Product Support": "PSBD",
+        "Tender": "Tender"
+    };
+
+    return responsibilityMapping[promotionCategory] || null;
+},
+
+isAssignedApprover(line, userEmail) {
+
+    const approvers = this.aif_approvers?.value ||
+                      this.aif_approvers || [];
+
+    const responsibility = this.getResponsibility(
+        this.selected_aif.promotion_category
+    );
+
+    if (!responsibility) {
+        this.show_notification(
+            "Invalid Promotion Category. Unable to determine approver responsibility."
+        );
+        return false;
+    }
+
+    const isAssigned = approvers.some(item =>
+        item.product_group === line.product_group &&
+        item.responsibility === responsibility &&
+        item.approver?.email?.trim().toLowerCase() ===
+            userEmail?.trim().toLowerCase()
+    );
+
+    if (!isAssigned) {
+        this.show_notification(
+            `You are not the assigned ${responsibility} approver for this product group.`
+        );
+        return false;
+    }
+
+    return true;
+},
+
+
+
+
+
 {% load static %}
 {% load common_tags %}
 
