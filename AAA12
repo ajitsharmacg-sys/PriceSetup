@@ -1,3 +1,157 @@
+<edit-button
+    :size="20"
+    v-if="
+        ['DRAFT', 'INVALID'].includes(actionProps.aif_status) &&
+        (
+            user_role.includes('AIF App NSO User') ||
+            user_role.includes('AIF App Admin')
+        )
+    "
+    @click="select_aif_and_navigate(actionProps, 'aif_app', 'edit')"
+>
+</edit-button>
+
+from aif.roles import NSO_USER, SALES_OPS_USER, PSBD_TEAM_USER, ADMIN_ROLE
+
+
+def check_aif_management_role(user):
+    """
+    Allow only AIF NSO User and AIF Admin to manage AIFs.
+    """
+    user_roles = get_user_roles(user)
+
+    if NSO_USER not in user_roles and ADMIN_ROLE not in user_roles:
+        raise PermissionDenied(
+            "You are not allowed to perform this action."
+        )
+
+
+def perform_update(self, serializer):
+
+    # Validate user role
+    check_aif_management_role(self.request.user)
+
+    current_status = get_aif_status(self.kwargs["pk"])
+
+    if current_status.status not in [
+        AifStatusChoices.DRAFT,
+        AifStatusChoices.INVALID,
+    ]:
+        raise PermissionDenied("You can't edit this AIF!")
+
+    instance = serializer.save(
+        meta_edited_date=timezone.now(),
+        meta_edited_by=self.request.user,
+    )
+
+    if current_status.status == AifStatusChoices.INVALID:
+
+        update_aif_workflow(
+            request=self.request,
+            aif=instance,
+            new_status=AifStatusChoices.DRAFT,
+        )
+
+        update_all_lines_status(
+            status=AifLineStatusChoices.DRAFT,
+            aif=instance,
+            request=self.request,
+        )
+
+    return instance
+
+
+def perform_create(self, serializer):
+
+    check_aif_management_role(self.request.user)
+
+    instance: Aif = serializer.save(
+        meta_created_by=self.request.user,
+        meta_edited_date=timezone.now()
+    )
+
+    AifStatus.objects.create(
+        aif=instance,
+        status=AifStatusChoices.DRAFT,
+        meta_created_by=self.request.user,
+    )
+
+    return instance
+
+
+def perform_destroy(self, instance):
+
+    check_aif_management_role(self.request.user)
+
+    current_status = get_aif_status(instance.aif_id).status
+
+    if current_status not in [
+        AifStatusChoices.DRAFT,
+        AifStatusChoices.INVALID
+    ]:
+        raise PermissionDenied(
+            "You can't delete an AIF when it is not in Draft or Invalid status."
+        )
+
+    instance.delete()
+
+
+
+def get_user_roles(user):
+    """
+    Return all roles assigned to the user.
+
+    Roles are retrieved from Django Groups.
+    """
+    if not user or not user.is_authenticated:
+        return []
+
+    return list(
+        user.groups.values_list("name", flat=True)
+    )
+
+def is_user_allowed(user, allowed_roles):
+    """
+    Check whether the user has at least one of the allowed roles.
+    """
+    user_roles = get_user_roles(user)
+
+    return bool(
+        set(user_roles).intersection(allowed_roles)
+    )
+
+
+def is_aif_management_user(user):
+    """
+    Only AIF NSO User and AIF Admin can create, edit or delete AIFs.
+    """
+    return is_user_allowed(
+        user=user,
+        allowed_roles=[
+            NSO_USER,
+            ADMIN_ROLE,
+        ],
+    )
+
+
+from rest_framework.exceptions import PermissionDenied
+from aif.workflow import is_aif_management_user
+
+
+def perform_update(self, serializer):
+
+    if not is_aif_management_user(self.request.user):
+        raise PermissionDenied(
+            "Only AIF NSO User and AIF Admin can edit AIF requests."
+        )
+
+    # Continue with existing status validation and update logic
+    serializer.save()
+
+
+
+
+
 
 getResponsibility(promotionCategory) {
     const responsibilityMapping = {
