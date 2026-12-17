@@ -1,3 +1,7 @@
+filterset_fields = {
+        "aif_line": ["exact"],
+    }
+
 <edit-button
     :size="20"
     v-if="
