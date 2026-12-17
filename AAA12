@@ -1,3 +1,16 @@
+SELECT
+    FromCurrency,
+    ToCurrency,
+    ExchangeRateDate,
+    ConversionRate
+FROM ExchangeRates
+WHERE FromCurrency = 'EUR'
+  AND ToCurrency = 'GBP'
+  AND ExchangeRateDate >= '2026-08-03'
+  AND ExchangeRateDate < '2026-08-06'
+ORDER BY ExchangeRateDate;
+
+
 filterset_fields = {
         "aif_line": ["exact"],
     }
