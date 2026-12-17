@@ -1,3 +1,33 @@
+from django.utils import timezone
+from rest_framework import viewsets
+
+class ExchangeRatesViewSet(viewsets.ReadOnlyModelViewSet):
+    permission_classes = [IsApplicationUser]
+    serializer_class = ExchangeRatesSerializer
+
+    def get_queryset(self):
+        qs = ExchangeRates.objects.using("powerbi")
+
+        to_currency = self.request.query_params.get("to_currency")
+
+        if not to_currency:
+            return qs.none()
+
+        current_date = timezone.localdate()
+
+        return (
+            qs.filter(
+                from_currency="EUR",
+                to_currency=to_currency,
+                conversion_date__date__lte=current_date,
+            )
+            .order_by("-conversion_date")
+        )
+
+
+
+
+
 SELECT
     FromCurrency,
     ToCurrency,
